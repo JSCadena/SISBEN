@@ -48,7 +48,7 @@ def consultar_estudiante_sync(page, tipo_doc, documento):
         elif "Grupo B" in html_texto: return "B"
         elif "Grupo C" in html_texto: return "C"
         elif "Grupo D" in html_texto: return "D"
-        return "Revisar Manualmente"
+        return "Revisar Manualmente" 
     except Exception as e:
         return f"Error: {str(e)}"
 
@@ -57,6 +57,7 @@ def tarea_automatizacion_fondo_sync(id_proceso: str, ruta_entrada: str, ruta_sal
     try:
         df = pd.read_excel(ruta_entrada)
         resultados_finales = []
+        resultado_inversa = []
         total = len(df)
         
         with sync_playwright() as p:  # <-- Tu Playwright clásico
@@ -77,6 +78,20 @@ def tarea_automatizacion_fondo_sync(id_proceso: str, ruta_entrada: str, ruta_sal
                 }
                 
                 resultado_grupo = consultar_estudiante_sync(page, tipo, doc)
+                print(f"Resultado para {tipo} {doc}: {resultado_grupo}")
+                
+                if resultado_grupo in ["No Registrado", "Revisar Manualmente"]:
+                    type = tipo.upper().strip()
+                    if type == 'CC':
+                        tipo = 'TI'
+                    elif type == 'TI':
+                        tipo = 'CC'
+                        
+                    consulta_inversa = consultar_estudiante_sync(page, tipo, doc)
+                    
+                else: consulta_inversa = ""
+
+                resultado_inversa.append(consulta_inversa)
                 resultados_finales.append(resultado_grupo)
                 
                 espera = random.uniform(3.5, 6.0)
@@ -85,6 +100,7 @@ def tarea_automatizacion_fondo_sync(id_proceso: str, ruta_entrada: str, ruta_sal
             browser.close()
             
         df['Clasificacion_Sisben'] = resultados_finales
+        df['Consulta_Inversa'] = resultado_inversa
         df.to_excel(ruta_salida, index=False)
         
         if os.path.exists(ruta_entrada):
