@@ -2,14 +2,14 @@ import os
 import re
 import time as python_time
 import uuid
-import asyncio
 import random
 import pandas as pd
 from fastapi import APIRouter, UploadFile, File, BackgroundTasks, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from playwright.async_api import async_playwright  # <-- Cambiado a ASYNC
 from playwright.sync_api import sync_playwright  # <-- Volvemos al original
+import re
+from bs4 import BeautifulSoup
 
 app = APIRouter()
 
@@ -23,10 +23,6 @@ MAPEO_DOCUMENTOS = {
     'PEP': 'Permiso Especial de Permanencia',
     'PPT': 'Permiso por Protección Temporal'
 }
-
-# 1. Adaptamos tu función de consulta a ASYNC
-import re
-from bs4 import BeautifulSoup
 
 def consultar_estudiante_sync(page, tipo_doc, documento):
     respuesta = []
@@ -51,7 +47,7 @@ def consultar_estudiante_sync(page, tipo_doc, documento):
         
         # Función auxiliar para limpiar saltos de línea (\n) y múltiples espacios
         def obtener_texto_campo(etiqueta):
-            p_etiqueta = soup.find('p', text=lambda t: t and etiqueta in t)
+            p_etiqueta = soup.find('p', string=lambda t: t and etiqueta in t)
             if p_etiqueta:
                 p_valor = p_etiqueta.find_next_sibling('p')
                 if p_valor:
@@ -93,11 +89,6 @@ def consultar_estudiante_sync(page, tipo_doc, documento):
         return f"Error: {str(e)}"
 
 # 2. La función de fondo (SÍNCRONA) declarada con 'def' (FastAPI la aislará en un hilo propio automáticamente)
-import os
-import random
-import time as python_time
-import pandas as pd
-from playwright.sync_api import sync_playwright
 
 def tarea_automatizacion_fondo_sync(id_proceso: str, ruta_entrada: str, ruta_salida: str):
     try:
@@ -118,6 +109,7 @@ def tarea_automatizacion_fondo_sync(id_proceso: str, ruta_entrada: str, ruta_sal
             context = browser.new_context(
                 user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
             )
+            context.route("**/*.{png,jpg,jpeg,svg,woff,woff2,css}", lambda route: route.abort())
             page = context.new_page()
             
             for index, fila in df.iterrows():
@@ -125,6 +117,8 @@ def tarea_automatizacion_fondo_sync(id_proceso: str, ruta_entrada: str, ruta_sal
                 doc = fila['Identificación']
                 nombre = fila['Nombre Completo']
                 sisben = fila['Sisben']
+
+                nombre_completo = ""
                 
                 PROCESOS[id_proceso] = {
                     "estado": "PROCESANDO", 
@@ -179,6 +173,7 @@ def tarea_automatizacion_fondo_sync(id_proceso: str, ruta_entrada: str, ruta_sal
                     grupos_sisben.append(resultado_grupo)
                     nombres_sisben.append("")
                     inversas_mensajes.append("")
+                    error_sisben.append("")
 
                 
                 if nombre_completo != nombre:
@@ -186,7 +181,7 @@ def tarea_automatizacion_fondo_sync(id_proceso: str, ruta_entrada: str, ruta_sal
                 else:
                     error_nombres.append("")
                 
-                espera = random.uniform(3.5, 6.0)
+                espera = random.uniform(1.0, 2.0)
                 python_time.sleep(espera)
                 
             browser.close()
